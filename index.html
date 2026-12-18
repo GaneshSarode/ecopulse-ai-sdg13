@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoPulse AI — SDG 13 Climate Action &amp; Carbon Advisor</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="sdg-badge" title="UN SDG 13: Climate Action">
+          <span class="sdg-num">13</span>
+          <span class="sdg-txt">CLIMATE ACTION</span>
+        </div>
+        <div>
+          <h1>EcoPulse AI</h1>
+          <p class="subtitle">AI Carbon Footprint Analyzer, Reduction Planner &amp; Climate Advisor</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Application Sections">
+        <button class="tab-btn active" data-tab="dashboard" role="tab" aria-selected="true">
+          Dashboard &amp; Simulator
+        </button>
+        <button class="tab-btn" data-tab="advisor" role="tab" aria-selected="false">
+          AI Climate Advisor
+        </button>
+        <button class="tab-btn" data-tab="actions" role="tab" aria-selected="false">
+          Action &amp; Resource Hub
+        </button>
+        <button class="tab-btn" data-tab="methodology" role="tab" aria-selected="false">
+          SDG 13 Methodology
+        </button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- TAB 1: DASHBOARD & SIMULATOR -->
+      <section id="tab-dashboard" class="tab-panel active" role="tabpanel">
+        <!-- KPI Row -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Monthly Carbon Footprint</span>
+            <div class="kpi-value" id="kpi-monthly">0 kg</div>
+            <span class="kpi-sub" id="kpi-annual">0.00 tonnes CO&#8322;e / year</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">EcoPulse Sustainability Score</span>
+            <div class="kpi-value" id="kpi-score">0 / 100</div>
+            <span class="kpi-pill" id="kpi-tier">Calculating...</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">EcoPulse Benchmark Gap</span>
+            <div class="kpi-value" id="kpi-target-gap">0 kg</div>
+            <span class="kpi-sub">Project benchmark: 180 kg CO&#8322;e / mo</span>
+          </div>
+          <div class="kpi-card accent-card">
+            <span class="kpi-label">AI Projected Savings</span>
+            <div class="kpi-value" id="kpi-savings">0 kg/yr</div>
+            <span class="kpi-sub" id="kpi-money-saved">Est. ₹0 saved / year</span>
+          </div>
+        </div>
+
+        <div class="dash-layout">
+          <!-- Left: Activity Inputs & Presets -->
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Lifestyle &amp; Energy Profile</h2>
+                <p>Adjust your daily habits to compute live emissions and AI recommendations.</p>
+              </div>
+              <div class="preset-row" aria-label="Quick Profile Presets">
+                <button class="preset-btn active" data-preset="urban">Urban Commuter</button>
+                <button class="preset-btn" data-preset="student">Campus Student</button>
+                <button class="preset-btn" data-preset="eco">Eco-Conscious</button>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="inp-transport">Primary Commute Mode</label>
+                <select id="inp-transport">
+                  <option value="petrol_car">Petrol Car / Solo SUV</option>
+                  <option value="diesel_car">Diesel Car</option>
+                  <option value="motorbike">Petrol Two-Wheeler / Scooter</option>
+                  <option value="ev">Electric Vehicle (EV)</option>
+                  <option value="public_transit">Metro / Electric Bus</option>
+                  <option value="walk_cycle">Walking / Cycling</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="inp-km">Daily Commute Distance: <strong id="lbl-km">18 km</strong></label>
+                <input id="inp-km" type="range" min="0" max="80" step="1" value="18" />
+              </div>
+
+              <div class="field">
+                <label for="inp-kwh">Monthly Home Electricity: <strong id="lbl-kwh">260 kWh</strong></label>
+                <input id="inp-kwh" type="range" min="30" max="900" step="10" value="260" />
+              </div>
+
+              <div class="field">
+                <label for="inp-solar">Clean / Rooftop Solar Share: <strong id="lbl-solar">10%</strong></label>
+                <input id="inp-solar" type="range" min="0" max="100" step="5" value="10" />
+              </div>
+
+              <div class="field">
+                <label for="inp-diet">Dietary Pattern</label>
+                <select id="inp-diet">
+                  <option value="meat_heavy">High-Meat Diet (Daily)</option>
+                  <option value="balanced">Balanced / Occasional Meat</option>
+                  <option value="vegetarian">Vegetarian</option>
+                  <option value="vegan">Plant-Based / Vegan</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="inp-waste">Waste Recycling &amp; Composting: <strong id="lbl-waste">35%</strong></label>
+                <input id="inp-waste" type="range" min="0" max="100" step="5" value="35" />
+              </div>
+
+              <div class="field">
+                <label for="inp-deliveries">Online Deliveries / Parcels per Month: <strong id="lbl-deliveries">8</strong></label>
+                <input id="inp-deliveries" type="range" min="0" max="40" step="1" value="8" />
+              </div>
+
+              <div class="field">
+                <label for="inp-ac">Daily AC / Heavy Cooling Hours: <strong id="lbl-ac">5 hrs</strong></label>
+                <input id="inp-ac" type="range" min="0" max="16" step="1" value="5" />
+              </div>
+            </div>
+
+            <!-- AI Insight Banner -->
+            <div class="ai-insight" id="ai-insight-box">
+              <!-- Populated by app.js -->
+            </div>
+          </div>
+
+          <!-- Right: Visual Charts -->
+          <div class="charts-col">
+            <div class="panel-card">
+              <div class="panel-head-sm">
+                <h3>Emissions Breakdown by Sector</h3>
+                <span class="badge-sm">kg CO&#8322;e / month</span>
+              </div>
+              <div id="sector-bars" class="sector-bars">
+                <!-- Populated by app.js -->
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <div class="panel-head-sm">
+                <h3>6-Month AI Reduction Trajectory</h3>
+                <span class="badge-sm">Baseline vs. AI Plan</span>
+              </div>
+              <div id="trajectory-chart" class="chart-wrap">
+                <!-- SVG populated by app.js -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: AI CLIMATE ADVISOR CHAT -->
+      <section id="tab-advisor" class="tab-panel" role="tabpanel">
+        <div class="advisor-layout">
+          <div class="chat-card">
+            <div class="chat-header">
+              <div class="bot-id">
+                <span class="status-dot"></span>
+                <div>
+                  <strong>EcoPulse Climate Advisor</strong>
+                  <span class="bot-sub">Context-Aware AI &bull; Reads your live footprint profile</span>
+                </div>
+              </div>
+              <div class="chat-btns">
+                <button id="btn-demo-chat" class="btn-outline">Run Sample Dialogue</button>
+                <button id="btn-reset-chat" class="btn-muted">Reset</button>
+              </div>
+            </div>
+
+            <div id="chat-feed" class="chat-feed" aria-live="polite">
+              <!-- Messages injected by app.js -->
+            </div>
+
+            <div class="prompt-bar" aria-label="Suggested questions">
+              <button class="prompt-chip" data-q="Analyze my current carbon footprint">Analyze my footprint</button>
+              <button class="prompt-chip" data-q="How can I reduce transport emissions?">Reduce transport</button>
+              <button class="prompt-chip" data-q="Tell me about rooftop solar and home energy savings">Solar &amp; home energy</button>
+              <button class="prompt-chip" data-q="How does diet and food waste affect climate?">Diet &amp; food waste</button>
+              <button class="prompt-chip" data-q="What is UN SDG 13 Climate Action?">About SDG 13</button>
+              <button class="prompt-chip" data-q="Can you solve my calculus homework?">Test Fallback</button>
+            </div>
+
+            <form id="advisor-form" class="chat-input-row" autocomplete="off">
+              <input
+                id="advisor-input"
+                type="text"
+                placeholder="Ask EcoPulse AI about your footprint, solar savings, EVs, diet, or SDG 13..."
+                required
+              />
+              <button type="submit" class="btn-primary">Ask AI</button>
+            </form>
+          </div>
+
+          <aside class="panel-card advisor-side">
+            <h3>Live Profile Context Used by AI</h3>
+            <p class="muted-sm">
+              Every response dynamically inspects your active Dashboard profile to compute tailored emission savings.
+            </p>
+            <div class="ctx-box" id="advisor-ctx-box">
+              <!-- Populated by app.js -->
+            </div>
+            <div class="ctx-box" id="advisor-nlp-box">
+              <div class="ctx-row"><span>Detected Intent</span><strong id="nlp-intent">welcome</strong></div>
+              <div class="ctx-row"><span>Confidence</span><strong id="nlp-conf">100%</strong></div>
+              <div class="ctx-row"><span>Matched Keywords</span><strong id="nlp-kw" class="mono">init</strong></div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- TAB 3: ACTION & RESOURCE HUB -->
+      <section id="tab-actions" class="tab-panel" role="tabpanel">
+        <div class="actions-header panel-card">
+          <div>
+            <h2>Personalized AI Action Plan &amp; Resource Recommendations</h2>
+            <p>
+              Toggle actions below to simulate adopting them and see your live annual CO&#8322;e and cost savings update immediately.
+            </p>
+          </div>
+          <div class="sim-summary">
+            <div><span class="sim-lbl">Adopted Savings</span><strong id="adopted-co2">0 kg CO&#8322;e/yr</strong></div>
+            <div><span class="sim-lbl">New Projected Score</span><strong id="adopted-score">0 / 100</strong></div>
+          </div>
+        </div>
+
+        <div id="action-cards" class="action-grid">
+          <!-- Populated by app.js -->
+        </div>
+
+        <div class="panel-card resources-card">
+          <h3>Curated SDG 13 Climate Action &amp; Green Tech Resources</h3>
+          <div class="resource-grid">
+            <div class="res-item">
+              <span class="res-tag">UN Framework</span>
+              <h4>UN SDG 13: Climate Action Targets</h4>
+              <p>Learn about global climate resilience, emission targets (13.1–13.3), and youth climate leadership.</p>
+              <a href="https://sdgs.un.org/goals/goal13" target="_blank" rel="noopener noreferrer">Explore UN SDG 13 &rarr;</a>
+            </div>
+            <div class="res-item">
+              <span class="res-tag">Clean Energy</span>
+              <h4>PM Surya Ghar: Rooftop Solar Portal</h4>
+              <p>Check residential solar panel capacity calculators and clean energy transition subsidies.</p>
+              <a href="https://pmsuryaghar.gov.in/" target="_blank" rel="noopener noreferrer">Solar Calculator &rarr;</a>
+            </div>
+            <div class="res-item">
+              <span class="res-tag">Efficiency</span>
+              <h4>BEE Star-Rated Appliances Guide</h4>
+              <p>Compare 5-star inverter ACs, BLDC ceiling fans, and energy-efficient household appliances.</p>
+              <a href="https://beeindia.gov.in/" target="_blank" rel="noopener noreferrer">BEE Standards &rarr;</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: SDG 13 METHODOLOGY -->
+      <section id="tab-methodology" class="tab-panel" role="tabpanel">
+        <div class="method-grid">
+          <div class="panel-card">
+            <h2>Selected SDG: Goal 13 &mdash; Climate Action</h2>
+            <p>
+              <strong>Focus:</strong> Take urgent action to combat climate change and its impacts through awareness, mitigation, and sustainable lifestyle shifts (SDG Target 13.3: Improve education, awareness-raising, and human/institutional capacity on climate change mitigation).
+            </p>
+            <p>
+              <strong>EcoPulse 180 kg/mo Benchmark:</strong> The Paris Agreement sets global temperature goals (well below 2&deg;C, pursuing 1.5&deg;C) and does <em>not</em> prescribe a universal personal monthly limit. EcoPulse AI defines <strong>180 kg CO&#8322;e/month (2.16 t/yr)</strong> strictly as an illustrative project benchmark derived from commonly cited 1.5&deg;C-compatible per-capita lifestyle budgets.
+            </p>
+          </div>
+
+          <div class="panel-card">
+            <h2>Emission Factors &amp; Modeling Assumptions</h2>
+            <ul>
+              <li><strong>Electricity (CEA v22.0, FY 2025&ndash;26):</strong> Uses <code>0.675 kg CO&#8322;/kWh</code> (0.675 tCO&#8322;/MWh; prior FY 2024&ndash;25 weighted factor was ~0.71). Note: CEA grid factors report <strong>CO&#8322;</strong> rather than total <strong>CO&#8322;e</strong>; AC cooling assumes a 1.2 kW average compressor load.</li>
+              <li><strong>Transport &amp; Commute:</strong> <code>daily_km &times; 26 days &times; mode_factor</code> (Petrol Car 0.192, Diesel 0.171, Two-Wheeler 0.084, EV 0.048, Metro/Bus 0.032 kg CO&#8322;e/km).</li>
+              <li><strong>Diet, Waste &amp; Parcels:</strong> Modeled monthly diet tiers (44&ndash;145 kg CO&#8322;e/mo), waste baseline 36 kg/mo (up to 65% reduction via recycling/composting), and 1.35 kg CO&#8322;e per delivery parcel.</li>
+              <li><strong>Financial Savings &amp; Score:</strong> Uses illustrative Indian tariff (₹7.50/kWh) and commute cost differentials; Sustainability Score (12&ndash;98) = <code>clamp(115 &minus; 0.22 &times; monthly_kg)</code>.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="ai-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
