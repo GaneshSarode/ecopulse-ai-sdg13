@@ -138,8 +138,8 @@ function renderTrajectorySvg(monthlyBase, monthlySavedPotential) {
   const baseline = months.map((_, i) => Math.round(monthlyBase * (1 + i * 0.01)));
   const aiPlan = months.map((_, i) => Math.max(0, Math.round(monthlyBase - monthlySavedPotential * ((i + 1) / 6))));
 
-  const maxVal = Math.max(...baseline, 240) * 1.12;
-  const w = 440, h = 195, padL = 38, padR = 16, padT = 16, padB = 28;
+  const maxVal = Math.max(...baseline, 240) * 1.16;
+  const w = 440, h = 205, padL = 38, padR = 16, padT = 24, padB = 28;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
 
@@ -148,21 +148,39 @@ function renderTrajectorySvg(monthlyBase, monthlySavedPotential) {
 
   const basePoints = baseline.map((v, i) => `${x(i)},${y(v)}`).join(" ");
   const aiPoints = aiPlan.map((v, i) => `${x(i)},${y(v)}`).join(" ");
+  const aiArea = `${x(0)},${h - padB} ${aiPoints} ${x(months.length - 1)},${h - padB}`;
   const targetY = y(ECOPULSE_MONTHLY_BENCHMARK_KG);
+  const midY = y(maxVal * 0.5);
 
   document.getElementById("trajectory-chart").innerHTML = `
     <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Illustrative 6-month baseline versus AI reduction trajectory">
+      <defs>
+        <linearGradient id="ecoAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#10b981" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#10b981" stop-opacity="0.02" />
+        </linearGradient>
+      </defs>
+
+      <!-- Top Legend -->
+      <circle cx="${padL + 6}" cy="10" r="3.5" fill="#94a3b8" />
+      <text x="${padL + 14}" y="13" font-size="9.2" fill="#52635d" font-weight="600">Baseline (+1%/mo)</text>
+      <circle cx="${padL + 114}" cy="10" r="3.5" fill="#14452f" />
+      <text x="${padL + 122}" y="13" font-size="9.2" fill="#14452f" font-weight="700">With EcoPulse Plan</text>
+
+      <!-- Subtle grid & axes -->
+      <line x1="${padL}" y1="${midY}" x2="${w - padR}" y2="${midY}" stroke="#eef4f1" stroke-width="1" />
       <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${h - padB}" stroke="#cbd5e1" stroke-width="1" />
       <line x1="${padL}" y1="${h - padB}" x2="${w - padR}" y2="${h - padB}" stroke="#cbd5e1" stroke-width="1" />
-      <line x1="${padL}" y1="${targetY}" x2="${w - padR}" y2="${targetY}" stroke="#10b981" stroke-dasharray="4 4" stroke-width="1.2" />
-      <text x="${w - padR}" y="${targetY - 4}" text-anchor="end" font-size="9" fill="#059669" font-weight="600">EcoPulse Benchmark (180 kg)</text>
+      <line x1="${padL}" y1="${targetY}" x2="${w - padR}" y2="${targetY}" stroke="#10b981" stroke-dasharray="4 4" stroke-width="1.3" />
+      <text x="${w - padR}" y="${targetY - 4}" text-anchor="end" font-size="8.8" fill="#059669" font-weight="700">EcoPulse Benchmark (180 kg)</text>
 
-      <polyline fill="none" stroke="#94a3b8" stroke-width="2.4" points="${basePoints}" />
-      <polyline fill="none" stroke="#14452f" stroke-width="3" points="${aiPoints}" />
+      <polygon points="${aiArea}" fill="url(#ecoAreaGrad)" />
+      <polyline fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" points="${basePoints}" />
+      <polyline fill="none" stroke="#14452f" stroke-width="2.8" stroke-linecap="round" points="${aiPoints}" />
 
-      ${baseline.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="#94a3b8" />`).join("")}
-      ${aiPlan.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="#14452f" />`).join("")}
-      ${months.map((m, i) => `<text x="${x(i)}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#52635d">${m}</text>`).join("")}
+      ${baseline.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.2" fill="#94a3b8" stroke="#ffffff" stroke-width="1" />`).join("")}
+      ${aiPlan.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="#14452f" stroke="#ffffff" stroke-width="1.3" />`).join("")}
+      ${months.map((m, i) => `<text x="${x(i)}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#52635d" font-weight="600">${m}</text>`).join("")}
       <text x="${padL - 5}" y="${padT + 8}" text-anchor="end" font-size="9" fill="#52635d">${Math.round(maxVal)}</text>
       <text x="${padL - 5}" y="${h - padB}" text-anchor="end" font-size="9" fill="#52635d">0</text>
     </svg>
