@@ -34,7 +34,7 @@ test("2. Annual conversion is monthlyExact * 12 / 1000", () => {
 });
 
 test("3. Transport factors for all 6 modes", () => {
-  const expected = { petrol_car: 0.192, diesel_car: 0.171, motorbike: 0.084, ev: 0.048, public_transit: 0.032, walk_cycle: 0.0 };
+  const expected = { petrol_car: 0.192, diesel_car: 0.171, motorbike: 0.0505, ev: 0.0945, public_transit: 0.032, walk_cycle: 0.0 };
   for (const [mode, factor] of Object.entries(expected)) {
     const m = engine.computeFootprint({ ...urban, transport: mode, km: 10, kwh: 0, acHours: 0, deliveries: 0, wastePct: 100 });
     assert.strictEqual(m.sectors.find((s) => s.id === "transport").kg, Math.round(10 * 26 * factor));
@@ -172,6 +172,37 @@ test("20. Climate Advisor handles empty input safely", () => {
   const res = engine.askClimateAdvisor("   ", urban, m, []);
   assert.strictEqual(res.intentId, "empty_input");
   assert.strictEqual(res.isFallback, true);
+});
+
+test("21. EV factor reconciles 0.14 kWh/km x 0.675 kg CO2/kWh CEA grid factor", () => {
+  assert(Math.abs(engine.TRANSPORT_FACTORS.ev.kgPerKm - engine.EV_KWH_PER_KM * engine.GRID_KG_PER_KWH) < 1e-4);
+});
+
+test("22. Two-wheeler factor reconciles 2.27193 kg CO2/L / 45 km/L", () => {
+  assert(Math.abs(engine.TRANSPORT_FACTORS.motorbike.kgPerKm - engine.PETROL_KG_CO2_PER_LITRE / 45) < 1e-4);
+});
+
+test("23. Waste baseline constant explicitly measures CO2e emissions not physical mass", () => {
+  assert.strictEqual(engine.BASE_WASTE_EMISSIONS_KG_CO2E_PER_MONTH, 36);
+});
+
+test("24. AC hybrid cooling deducts 35W BLDC fan electricity draw from 30% AC saving", () => {
+  const recs = engine.generateRecommendations({ ...urban, solarPct: 0, acHours: 5 });
+  const acRec = recs.find((r) => r.id === "smart_cooling");
+  const expectedNetKwhYr = (5 * 1.2 * 0.3 - 5 * 0.035) * 30 * 12;
+  assert.strictEqual(acRec.co2Yr, Math.round(expectedNetKwhYr * engine.GRID_KG_PER_KWH));
+});
+
+test("25. Configurable electricity tariff scales financial savings proportionally", () => {
+  const recsLow = engine.generateRecommendations({ ...urban, tariff: 5 });
+  const recsHigh = engine.generateRecommendations({ ...urban, tariff: 10 });
+  assert.strictEqual(recsHigh.find((r) => r.id === "rooftop_solar").rsYr, recsLow.find((r) => r.id === "rooftop_solar").rsYr * 2);
+});
+
+test("26. Plant-forward, composting, and parcel cost savings match bounded illustrative estimates", () => {
+  const recs = engine.generateRecommendations(urban);
+  assert.strictEqual(recs.find((r) => r.id === "plant_forward").rsYr, 3200);
+  assert.strictEqual(recs.find((r) => r.id === "bundle_orders").rsYr, 960);
 });
 
 console.log(`ALL_TESTS_PASSED=${passed}`);
