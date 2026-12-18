@@ -4,11 +4,16 @@
  * Boundary: Individual urban lifestyle footprint (26 active commute days/month; 30 days/month residential cooling).
  */
 
+// Operational tailpipe (WRI India 2015 petrol factor 2.27193 kg CO2/L) & CEA v22.0 EV grid factor
+const PETROL_KG_CO2_PER_LITRE = 2.27193;
+const GRID_KG_PER_KWH = 0.675; // CEA Version 22.0 weighted grid factor FY 2025-26 (CO2 only, excl. upstream/T&D)
+const EV_KWH_PER_KM = 0.14;    // Compact EV operational draw (~14 kWh/100 km, excl. charging losses/battery LCA)
+
 const TRANSPORT_FACTORS = {
-  petrol_car: { label: "Petrol Car / Solo SUV", kgPerKm: 0.192, costPerKm: 8.5, assumption: "Mid-size petrol car (~12 km/L, single occupant)" },
-  diesel_car: { label: "Diesel Car", kgPerKm: 0.171, costPerKm: 7.2, assumption: "Mid-size diesel car (~15.5 km/L, single occupant)" },
-  motorbike: { label: "Petrol Two-Wheeler", kgPerKm: 0.084, costPerKm: 3.1, assumption: "110-150cc motorcycle (~45 km/L, single occupant)" },
-  ev: { label: "Electric Vehicle (EV)", kgPerKm: 0.048, costPerKm: 1.4, assumption: "Compact EV (~0.14 kWh/km charged on CEA grid factor incl. T&D)" },
+  petrol_car: { label: "Petrol Car / Solo SUV", kgPerKm: 0.192, costPerKm: 8.5, assumption: "Mid-size petrol car (~11.8 km/L, 2.27193 kg CO2/L, single occupant, excl. upstream)" },
+  diesel_car: { label: "Diesel Car", kgPerKm: 0.171, costPerKm: 7.2, assumption: "Mid-size diesel car (~15.5 km/L, single occupant, excl. upstream)" },
+  motorbike: { label: "Petrol Two-Wheeler", kgPerKm: Number((PETROL_KG_CO2_PER_LITRE / 45).toFixed(4)), costPerKm: 3.1, assumption: "110-150cc motorcycle (~45 km/L, 2.27193 kg CO2/L operational, single occupant)" },
+  ev: { label: "Electric Vehicle (EV)", kgPerKm: Number((EV_KWH_PER_KM * GRID_KG_PER_KWH).toFixed(4)), costPerKm: 1.4, assumption: "Compact EV (0.14 kWh/km x 0.675 kg CO2/kWh CEA v22.0 operational, excl. battery/T&D)" },
   public_transit: { label: "Metro / Electric Bus", kgPerKm: 0.032, costPerKm: 1.8, assumption: "High-occupancy urban metro/bus per passenger-km" },
   walk_cycle: { label: "Walking / Cycling", kgPerKm: 0.0, costPerKm: 0.0, assumption: "Zero operational tailpipe or grid electricity emissions" }
 };
@@ -20,14 +25,13 @@ const DIET_MONTHLY_KG = {
   vegan: { label: "Plant-Based / Vegan", kg: 44 }
 };
 
-// CEA Version 22.0 weighted grid emission factor for FY 2025-26: 0.675 tCO2/MWh (0.675 kg CO2/kWh)
-// Note: CEA reports CO2 (not total CO2e); prior FY 2024-25 weighted grid factor was ~0.71 kg CO2/kWh.
-const GRID_KG_PER_KWH = 0.675;
-const GRID_TARIFF_RS_PER_KWH = 7.5;
+const DEFAULT_GRID_TARIFF_RS_PER_KWH = 7.5;
 const AC_DEFAULT_KW = 1.2;
+const BLDC_FAN_KW = 0.035; // 35W BLDC ceiling fan running alongside 25C AC hybrid cooling
 const COMMUTE_DAYS_PER_MONTH = 26;
 const COOLING_DAYS_PER_MONTH = 30;
-const BASE_WASTE_KG_PER_MONTH = 36;
+// Illustrative modeled baseline waste emissions (CO2e/month), NOT physical waste mass.
+const BASE_WASTE_EMISSIONS_KG_CO2E_PER_MONTH = 36;
 // Stand.earth / Clean Mobility Collective (2022) cites ~0.285 kg CO2 India last-mile (uncertain) vs 0.204 kg global;
 // EcoPulse uses 0.65 kg CO2e/parcel as a documented project assumption combining last-mile (~0.285 kg) + packaging/reverse-logistics (~0.365 kg).
 const PARCEL_KG_PER_ITEM = 0.65;
@@ -49,7 +53,8 @@ function sanitizeProfile(raw = {}) {
     diet: DIET_MONTHLY_KG[raw.diet] ? raw.diet : "balanced",
     wastePct: clampNumber(raw.wastePct, 0, 100, 0),
     deliveries: clampNumber(raw.deliveries, 0, 100, 0),
-    acHours: clampNumber(raw.acHours, 0, 24, 0)
+    acHours: clampNumber(raw.acHours, 0, 24, 0),
+    tariff: raw.tariff != null ? clampNumber(raw.tariff, 0, 30, DEFAULT_GRID_TARIFF_RS_PER_KWH) : DEFAULT_GRID_TARIFF_RS_PER_KWH
   };
 }
 
@@ -74,8 +79,9 @@ function computeFootprintCore(rawProfile, overrides = {}) {
 
   const effectiveAcHours = overrides.acHours != null ? overrides.acHours : profile.acHours;
   const effectiveNonAcKwh = overrides.nonAcKwh != null ? overrides.nonAcKwh : profile.kwh;
+  const extraFanKwh = overrides.extraFanKwh != null ? overrides.extraFanKwh : 0;
   const acExtraKwh = effectiveAcHours * AC_DEFAULT_KW * COOLING_DAYS_PER_MONTH;
-  const totalKwh = effectiveNonAcKwh + acExtraKwh;
+  const totalKwh = effectiveNonAcKwh + acExtraKwh + extraFanKwh;
 
   const effectiveSolarPct = clampNumber(
     overrides.solarPct != null ? overrides.solarPct : profile.solarPct,
@@ -91,7 +97,7 @@ function computeFootprintCore(rawProfile, overrides = {}) {
 
   const effectiveWastePct = overrides.wastePct != null ? overrides.wastePct : profile.wastePct;
   const effectiveDeliveries = overrides.deliveries != null ? overrides.deliveries : profile.deliveries;
-  const baseWasteKg = BASE_WASTE_KG_PER_MONTH * (1 - (effectiveWastePct / 100) * 0.65);
+  const baseWasteKg = BASE_WASTE_EMISSIONS_KG_CO2E_PER_MONTH * (1 - (effectiveWastePct / 100) * 0.65);
   const parcelKg = effectiveDeliveries * PARCEL_KG_PER_ITEM;
   const lifestyleKg = baseWasteKg + parcelKg;
 
@@ -153,16 +159,20 @@ function getActionEffect(profile, actionId) {
       return {
         solarPct: targetSolarPct,
         extraSolarPct,
-        extraRsYr: Math.round(totalKwh * addedKwhShare * GRID_TARIFF_RS_PER_KWH * 12)
+        extraRsYr: Math.round(totalKwh * addedKwhShare * safe.tariff * 12)
       };
     }
     case "smart_cooling": {
       if (safe.acHours <= 0 || safe.solarPct >= 100) return null;
-      const savedAcHours = safe.acHours * 0.3;
+      // 25C thermostat setpoint saves ~30% AC load, offset by 35W BLDC ceiling fan draw over active hours
+      const acSavedKwhMo = safe.acHours * AC_DEFAULT_KW * 0.3 * COOLING_DAYS_PER_MONTH;
+      const fanAddedKwhMo = safe.acHours * BLDC_FAN_KW * COOLING_DAYS_PER_MONTH;
+      const netSavedKwhMo = Math.max(0, acSavedKwhMo - fanAddedKwhMo);
       const gridFraction = Math.max(0, 1 - safe.solarPct / 100);
       return {
         acHours: safe.acHours * 0.7,
-        extraRsYr: Math.round(savedAcHours * AC_DEFAULT_KW * COOLING_DAYS_PER_MONTH * 12 * gridFraction * GRID_TARIFF_RS_PER_KWH)
+        extraFanKwh: fanAddedKwhMo,
+        extraRsYr: Math.round(netSavedKwhMo * 12 * gridFraction * safe.tariff)
       };
     }
     case "plant_forward": {
@@ -191,7 +201,7 @@ function getActionEffect(profile, actionId) {
       const savedNonAcKwh = safe.kwh * 0.04;
       return {
         nonAcKwh: safe.kwh * 0.96,
-        extraRsYr: Math.round(savedNonAcKwh * 12 * gridFraction * GRID_TARIFF_RS_PER_KWH)
+        extraRsYr: Math.round(savedNonAcKwh * 12 * gridFraction * safe.tariff)
       };
     }
     default:
@@ -209,6 +219,7 @@ function simulateAdoptedPlan(rawProfile, adoptedIds) {
     solarPct: safe.solarPct,
     acHours: safe.acHours,
     nonAcKwh: safe.kwh,
+    extraFanKwh: 0,
     dietReductionKg: 0,
     wastePct: safe.wastePct,
     deliveries: safe.deliveries
@@ -221,6 +232,7 @@ function simulateAdoptedPlan(rawProfile, adoptedIds) {
     if (eff.solarPct != null) overrides.solarPct = Math.max(overrides.solarPct, eff.solarPct);
     if (eff.acHours != null) overrides.acHours = Math.min(overrides.acHours, eff.acHours);
     if (eff.nonAcKwh != null) overrides.nonAcKwh = Math.min(overrides.nonAcKwh, eff.nonAcKwh);
+    if (eff.extraFanKwh != null) overrides.extraFanKwh = Math.max(overrides.extraFanKwh, eff.extraFanKwh);
     if (eff.dietReductionKg != null) overrides.dietReductionKg = Math.max(overrides.dietReductionKg, eff.dietReductionKg);
     if (eff.wastePct != null) overrides.wastePct = Math.max(overrides.wastePct, eff.wastePct);
     if (eff.deliveries != null) overrides.deliveries = Math.min(overrides.deliveries, eff.deliveries);
@@ -237,7 +249,7 @@ function simulateAdoptedPlan(rawProfile, adoptedIds) {
   }
   const baseGridKwhYr = (safe.kwh + safe.acHours * AC_DEFAULT_KW * COOLING_DAYS_PER_MONTH) * (1 - safe.solarPct / 100) * 12;
   const simGridKwhYr = simulated.gridKwh * 12;
-  savedRsYr += Math.max(0, Math.round((baseGridKwhYr - simGridKwhYr) * GRID_TARIFF_RS_PER_KWH));
+  savedRsYr += Math.max(0, Math.round((baseGridKwhYr - simGridKwhYr) * safe.tariff));
 
   if (idList.includes("plant_forward")) {
     const eff = getActionEffect(safe, "plant_forward");
@@ -281,7 +293,7 @@ function generateRecommendations(rawProfile) {
     {
       id: "smart_cooling",
       title: () => "Set AC to 25°C + BLDC Fan Hybrid Cooling",
-      desc: () => "Raising AC thermostat by 2°C with ceiling fan circulation cuts cooling electricity by ~30%.",
+      desc: () => "BEE 24-25°C setting cuts compressor load (~30% illustrative) net of 35W BLDC fan draw.",
       effort: "Easy"
     },
     {
@@ -544,7 +556,12 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     TRANSPORT_FACTORS,
     DIET_MONTHLY_KG,
+    PETROL_KG_CO2_PER_LITRE,
+    EV_KWH_PER_KM,
     GRID_KG_PER_KWH,
+    BLDC_FAN_KW,
+    DEFAULT_GRID_TARIFF_RS_PER_KWH,
+    BASE_WASTE_EMISSIONS_KG_CO2E_PER_MONTH,
     PARCEL_KG_PER_ITEM,
     ECOPULSE_MONTHLY_BENCHMARK_KG,
     sanitizeProfile,
