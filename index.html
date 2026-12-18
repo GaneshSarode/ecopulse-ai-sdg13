@@ -93,13 +93,13 @@
               </div>
 
               <div class="field">
-                <label for="inp-km">Daily Commute Distance: <strong id="lbl-km">18 km</strong></label>
+                <label for="inp-km">Daily Commute (Round-Trip): <strong id="lbl-km">18 km</strong></label>
                 <input id="inp-km" type="range" min="0" max="80" step="1" value="18" />
               </div>
 
               <div class="field">
-                <label for="inp-kwh">Monthly Home Electricity: <strong id="lbl-kwh">260 kWh</strong></label>
-                <input id="inp-kwh" type="range" min="30" max="900" step="10" value="260" />
+                <label for="inp-kwh">Monthly Non-AC Electricity (excl. AC): <strong id="lbl-kwh">260 kWh</strong></label>
+                <input id="inp-kwh" type="range" min="0" max="900" step="10" value="260" />
               </div>
 
               <div class="field">
@@ -128,7 +128,7 @@
               </div>
 
               <div class="field">
-                <label for="inp-ac">Daily AC / Heavy Cooling Hours: <strong id="lbl-ac">5 hrs</strong></label>
+                <label for="inp-ac">Daily AC Usage (hours/day): <strong id="lbl-ac">5 hrs</strong></label>
                 <input id="inp-ac" type="range" min="0" max="16" step="1" value="5" />
               </div>
             </div>
@@ -154,7 +154,7 @@
             <div class="panel-card">
               <div class="panel-head-sm">
                 <h3>6-Month AI Reduction Trajectory</h3>
-                <span class="badge-sm">Baseline vs. AI Plan</span>
+                <span class="badge-sm">Illustrative Simulation</span>
               </div>
               <div id="trajectory-chart" class="chart-wrap">
                 <!-- SVG populated by app.js -->
@@ -276,6 +276,9 @@
               <strong>Focus:</strong> Take urgent action to combat climate change and its impacts through awareness, mitigation, and sustainable lifestyle shifts (SDG Target 13.3: Improve education, awareness-raising, and human/institutional capacity on climate change mitigation).
             </p>
             <p>
+              <strong>Boundary &amp; Privacy:</strong> Estimates an <strong>individual urban lifestyle footprint</strong> (26 commute days/mo; 30 cooling days/mo). Runs 100% locally in your browser with no paid LLM APIs, no telemetry, and no live utility meter connections.
+            </p>
+            <p>
               <strong>EcoPulse 180 kg/mo Benchmark:</strong> The Paris Agreement sets global temperature goals (well below 2&deg;C, pursuing 1.5&deg;C) and does <em>not</em> prescribe a universal personal monthly limit. EcoPulse AI defines <strong>180 kg CO&#8322;e/month (2.16 t/yr)</strong> strictly as an illustrative project benchmark derived from commonly cited 1.5&deg;C-compatible per-capita lifestyle budgets.
             </p>
           </div>
@@ -283,10 +286,10 @@
           <div class="panel-card">
             <h2>Emission Factors &amp; Modeling Assumptions</h2>
             <ul>
-              <li><strong>Electricity (CEA v22.0, FY 2025&ndash;26):</strong> Uses <code>0.675 kg CO&#8322;/kWh</code> (0.675 tCO&#8322;/MWh; prior FY 2024&ndash;25 weighted factor was ~0.71). Note: CEA grid factors report <strong>CO&#8322;</strong> rather than total <strong>CO&#8322;e</strong>; AC cooling assumes a 1.2 kW average compressor load.</li>
-              <li><strong>Transport &amp; Commute:</strong> <code>daily_km &times; 26 days &times; mode_factor</code> (Petrol Car 0.192, Diesel 0.171, Two-Wheeler 0.084, EV 0.048, Metro/Bus 0.032 kg CO&#8322;e/km).</li>
-              <li><strong>Diet, Waste &amp; Parcels:</strong> Modeled monthly diet tiers (44&ndash;145 kg CO&#8322;e/mo), waste baseline 36 kg/mo (up to 65% reduction via recycling/composting), and 1.35 kg CO&#8322;e per delivery parcel.</li>
-              <li><strong>Financial Savings &amp; Score:</strong> Uses illustrative Indian tariff (₹7.50/kWh) and commute cost differentials; Sustainability Score (12&ndash;98) = <code>clamp(115 &minus; 0.22 &times; monthly_kg)</code>.</li>
+              <li><strong>Electricity (CEA v22.0, FY 2025&ndash;26):</strong> Net grid electricity <code>(non_AC_kWh + ac_hrs &times; 1.2 kW &times; 30) &times; (1 &minus; solar%) &times; 0.675 kg CO&#8322;/kWh</code> (CEA CO&#8322; Baseline Database v22.0, 0.675 tCO&#8322;/MWh). CEA reports <strong>CO&#8322;</strong> rather than total CO&#8322;e; non-AC electricity is separated from AC cooling (1.2 kW average compressor assumption, BEE star ratings vary) to prevent double-counting, and solar lifecycle emissions/exports are excluded.</li>
+              <li><strong>Transport &amp; Commute:</strong> <code>daily_km &times; 26 days &times; mode_factor</code> (Petrol Car 0.192, Diesel 0.171, Two-Wheeler 0.084, EV 0.048, Metro/Bus 0.032 kg CO&#8322;e/km — illustrative urban single-occupant / passenger-km values informed by IPCC Vol. 2 &amp; India GHG Program context).</li>
+              <li><strong>Diet, Waste &amp; Parcels:</strong> Diet tiers (44&ndash;145 kg CO&#8322;e/mo) are illustrative personal budgets informed by Poore &amp; Nemecek / OWID food lifecycle data; waste assumes a 36 kg/mo baseline (up to 65% reduction, IPCC Vol. 5 context); parcels use <strong>0.65 kg CO&#8322;e/parcel</strong> (Stand.earth 2022 India last-mile ~0.285 kg CO&#8322; + 0.365 kg packaging/reverse-logistics assumption, excluding manufacturing).</li>
+              <li><strong>Non-Overlapping Savings &amp; Score:</strong> Action savings use sequential physical simulation (never exceeding baseline emissions or double-counting Solar + AC). EcoPulse Score (0&ndash;100) = <code>100</code> at &le;80 kg/mo, <code>80</code> at 180 kg/mo, down to <code>0</code> at &ge;580 kg/mo. Trajectory (+1%/mo unmitigated drift vs. planned adoption) is illustrative.</li>
             </ul>
           </div>
         </div>

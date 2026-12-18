@@ -36,7 +36,7 @@ function syncInputsFromProfile() {
 }
 
 function readProfileFromInputs() {
-  profile = {
+  profile = sanitizeProfile({
     transport: inpTransport.value,
     km: Number(inpKm.value),
     kwh: Number(inpKwh.value),
@@ -45,7 +45,7 @@ function readProfileFromInputs() {
     wastePct: Number(inpWaste.value),
     deliveries: Number(inpDeliveries.value),
     acHours: Number(inpAc.value)
-  };
+  });
   updateRangeLabels();
 }
 
@@ -60,17 +60,21 @@ function updateRangeLabels() {
 
 function renderDashboard() {
   latestMetrics = computeFootprint(profile);
-  latestRecs = generateRecommendations(profile, latestMetrics);
+  latestRecs = generateRecommendations(profile);
+  const validIds = new Set(latestRecs.map((r) => r.id));
+  adoptedIds = new Set([...adoptedIds].filter((id) => validIds.has(id)));
 
-  const totalSavedCo2 = latestRecs.slice(0, 3).reduce((acc, r) => acc + r.co2Yr, 0);
-  const totalSavedRs = latestRecs.slice(0, 3).reduce((acc, r) => acc + r.rsYr, 0);
+  const top3Ids = latestRecs.slice(0, 3).map((r) => r.id);
+  const top3Sim = simulateAdoptedPlan(profile, top3Ids);
+  const totalSavedCo2 = top3Sim.savedKgYr;
+  const totalSavedRs = top3Sim.savedRsYr;
 
   document.getElementById("kpi-monthly").textContent = `${latestMetrics.totalMonthly} kg`;
   document.getElementById("kpi-annual").textContent = `${latestMetrics.totalAnnualTonnes} tonnes CO₂e / year`;
   document.getElementById("kpi-score").textContent = `${latestMetrics.score} / 100`;
 
   const tierEl = document.getElementById("kpi-tier");
-  if (latestMetrics.score >= 70) {
+  if (latestMetrics.score >= 75) {
     tierEl.textContent = "Eco Champion (Low Impact)";
     tierEl.className = "kpi-pill tier-good";
   } else if (latestMetrics.score >= 45) {
@@ -92,10 +96,17 @@ function renderDashboard() {
   // AI Insight Banner
   const top = latestMetrics.topSector;
   const topAction = latestRecs[0];
-  document.getElementById("ai-insight-box").innerHTML = `
-    <strong>AI Hotspot Diagnosis:</strong> Your largest emission source is <strong>${top.name}</strong> (${top.kg} kg CO&#8322;e/month, ${Math.round((top.kg / Math.max(1, latestMetrics.totalMonthly)) * 100)}% of total).
-    Implementing your #1 AI recommendation &mdash; <strong>${topAction.title}</strong> &mdash; saves ~<strong>${topAction.co2Yr} kg CO&#8322;e/yr</strong> and ~<strong>₹${topAction.rsYr.toLocaleString("en-IN")}/yr</strong>.
-  `;
+  const insightEl = document.getElementById("ai-insight-box");
+  if (topAction) {
+    insightEl.innerHTML = `
+      <strong>AI Hotspot Diagnosis:</strong> Your largest emission source is <strong>${top.name}</strong> (${top.kg} kg CO&#8322;e/month, ${Math.round((top.kg / Math.max(1, latestMetrics.totalMonthly)) * 100)}% of total).
+      Implementing your #1 AI recommendation &mdash; <strong>${topAction.title}</strong> &mdash; saves ~<strong>${topAction.co2Yr} kg CO&#8322;e/yr</strong> and ~<strong>₹${topAction.rsYr.toLocaleString("en-IN")}/yr</strong>.
+    `;
+  } else {
+    insightEl.innerHTML = `
+      <strong>AI Hotspot Diagnosis:</strong> Your footprint is already minimal (<strong>${latestMetrics.totalMonthly} kg CO&#8322;e/month</strong>), led by <strong>${top.name}</strong>.
+    `;
+  }
 
   // Sector Bars
   const maxSector = Math.max(...latestMetrics.sectors.map((s) => s.kg), 1);
@@ -116,7 +127,8 @@ function renderDashboard() {
     })
     .join("");
 
-  renderTrajectorySvg(latestMetrics.totalMonthly, Math.round(totalSavedCo2 / 12));
+  const activeSim = adoptedIds.size > 0 ? simulateAdoptedPlan(profile, adoptedIds) : top3Sim;
+  renderTrajectorySvg(latestMetrics.totalMonthlyExact, activeSim.savedKgYr / 12);
   renderActionCards();
   renderAdvisorContext();
 }
@@ -124,7 +136,7 @@ function renderDashboard() {
 function renderTrajectorySvg(monthlyBase, monthlySavedPotential) {
   const months = ["M1", "M2", "M3", "M4", "M5", "M6"];
   const baseline = months.map((_, i) => Math.round(monthlyBase * (1 + i * 0.01)));
-  const aiPlan = months.map((_, i) => Math.max(90, Math.round(monthlyBase - monthlySavedPotential * ((i + 1) / 6))));
+  const aiPlan = months.map((_, i) => Math.max(0, Math.round(monthlyBase - monthlySavedPotential * ((i + 1) / 6))));
 
   const maxVal = Math.max(...baseline, 240) * 1.12;
   const w = 440, h = 195, padL = 38, padR = 16, padT = 16, padB = 28;
@@ -136,10 +148,10 @@ function renderTrajectorySvg(monthlyBase, monthlySavedPotential) {
 
   const basePoints = baseline.map((v, i) => `${x(i)},${y(v)}`).join(" ");
   const aiPoints = aiPlan.map((v, i) => `${x(i)},${y(v)}`).join(" ");
-  const targetY = y(180);
+  const targetY = y(ECOPULSE_MONTHLY_BENCHMARK_KG);
 
   document.getElementById("trajectory-chart").innerHTML = `
-    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="6-month baseline versus AI reduction trajectory">
+    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Illustrative 6-month baseline versus AI reduction trajectory">
       <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${h - padB}" stroke="#cbd5e1" stroke-width="1" />
       <line x1="${padL}" y1="${h - padB}" x2="${w - padR}" y2="${h - padB}" stroke="#cbd5e1" stroke-width="1" />
       <line x1="${padL}" y1="${targetY}" x2="${w - padR}" y2="${targetY}" stroke="#10b981" stroke-dasharray="4 4" stroke-width="1.2" />
@@ -197,14 +209,14 @@ function renderActionCards() {
 }
 
 function updateAdoptedSummary() {
-  const adoptedCo2 = latestRecs
-    .filter((r) => adoptedIds.has(r.id))
-    .reduce((acc, r) => acc + r.co2Yr, 0);
-  const newMonthly = Math.max(60, latestMetrics.totalMonthly - Math.round(adoptedCo2 / 12));
-  const projectedScore = Math.max(12, Math.min(98, Math.round(115 - newMonthly * 0.22)));
-
-  document.getElementById("adopted-co2").textContent = `${adoptedCo2.toLocaleString("en-IN")} kg CO₂e/yr`;
-  document.getElementById("adopted-score").textContent = `${projectedScore} / 100`;
+  const sim = simulateAdoptedPlan(profile, adoptedIds);
+  document.getElementById("adopted-co2").textContent = `${sim.savedKgYr.toLocaleString("en-IN")} kg CO₂e/yr`;
+  document.getElementById("adopted-score").textContent = `${sim.projectedScore} / 100`;
+  if (latestMetrics) {
+    const fallbackTop3 = simulateAdoptedPlan(profile, latestRecs.slice(0, 3).map((r) => r.id));
+    const activeSim = adoptedIds.size > 0 ? sim : fallbackTop3;
+    renderTrajectorySvg(latestMetrics.totalMonthlyExact, activeSim.savedKgYr / 12);
+  }
 }
 
 function renderAdvisorContext() {
@@ -220,20 +232,29 @@ function renderAdvisorContext() {
 // Chat Advisor Functions
 const chatFeed = document.getElementById("chat-feed");
 
-function appendChat({ sender, html, intentId, confidence, isFallback = false }) {
+function appendChat({ sender, text, html, intentId, confidence, isFallback = false }) {
   const wrap = document.createElement("div");
   wrap.className = `msg ${sender}${isFallback ? " fallback" : ""}`;
 
   const bubble = document.createElement("div");
   bubble.className = "bubble";
-  bubble.innerHTML = html;
+  if (sender === "user") {
+    bubble.textContent = text || "";
+  } else {
+    bubble.innerHTML = html || "";
+  }
 
   const meta = document.createElement("div");
   meta.className = "msg-meta";
   const ts = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  meta.innerHTML = `<span>${ts}</span>`;
+  const timeSpan = document.createElement("span");
+  timeSpan.textContent = ts;
+  meta.appendChild(timeSpan);
   if (sender === "bot" && intentId) {
-    meta.innerHTML += `<span class="tag-intent${isFallback ? " fallback" : ""}">${intentId} (${Math.round(confidence * 100)}%)</span>`;
+    const tagSpan = document.createElement("span");
+    tagSpan.className = `tag-intent${isFallback ? " fallback" : ""}`;
+    tagSpan.textContent = `${intentId} (${Math.round(confidence * 100)}%)`;
+    meta.appendChild(tagSpan);
   }
 
   wrap.appendChild(bubble);
@@ -261,7 +282,7 @@ function resetAdvisorChat() {
 function sendAdvisorQuery(text) {
   const q = text.trim();
   if (!q) return;
-  appendChat({ sender: "user", html: q.replace(/</g, "&lt;").replace(/>/g, "&gt;") });
+  appendChat({ sender: "user", text: q });
 
   const res = askClimateAdvisor(q, profile, latestMetrics, latestRecs);
   appendChat({
