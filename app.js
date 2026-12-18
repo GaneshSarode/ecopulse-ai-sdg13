@@ -161,7 +161,8 @@ function renderTrajectorySvg(monthlyBase, monthlySavedPotential) {
         </linearGradient>
       </defs>
 
-      <!-- Top Legend -->
+      <!-- Top Legend & Y-Axis Unit -->
+      <text x="${padL - 4}" y="13" text-anchor="end" font-size="8.2" fill="#52635d" font-weight="600">kg/mo</text>
       <circle cx="${padL + 6}" cy="10" r="3.5" fill="#94a3b8" />
       <text x="${padL + 14}" y="13" font-size="9.2" fill="#52635d" font-weight="600">Baseline (+1%/mo)</text>
       <circle cx="${padL + 114}" cy="10" r="3.5" fill="#14452f" />
@@ -197,7 +198,7 @@ function renderActionCards() {
           <div>
             <div class="action-top">
               <span class="impact-tag">${r.effort}</span>
-              <strong>-${r.co2Yr} kg CO&#8322;e/yr</strong>
+              <strong>Save ${r.co2Yr.toLocaleString("en-IN")} kg CO&#8322;e/yr</strong>
             </div>
             <h4 style="margin-top:8px;">${r.title}</h4>
             <p style="margin-top:4px;">${r.desc}</p>
